@@ -354,6 +354,9 @@ public class BinaryActuator : ActorItem, IBinaryActuator
 
     public Variable<int> OffTimeout = null!;
     public Variable<int> OnTimeout = null!;
+
+    // OffDelay/OnDelay run after detection. Saved values are keyed by variable name, so renaming
+    // them would reset the delays already set on deployed machines to 0.
     public Variable<int> OffDelay = null!;
     public Variable<int> OnDelay = null!;
     public Variable<int> DelayBeforeOffDetect = null!;
