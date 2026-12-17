@@ -75,6 +75,8 @@ public class BinaryActuator : ActorItem, IBinaryActuator
         OnTimeout = new Variable<int>(timeoutScope, 5000);
         OffDelay = new Variable<int>(timeoutScope);
         OnDelay = new Variable<int>(timeoutScope);
+        DelayBeforeOffDetect = new Variable<int>(timeoutScope);
+        DelayBeforeOnDetect = new Variable<int>(timeoutScope);
         Subscribe();
     }
 
@@ -251,10 +253,13 @@ public class BinaryActuator : ActorItem, IBinaryActuator
             if (inputOff is FakeDigitalInput fakeInputOff)
                 fakeInputOff.On = !on;
 
+        var delayBeforeDetect = on ? DelayBeforeOnDetect.Value : DelayBeforeOffDetect.Value;
         var delay = on ? OnDelay.Value : OffDelay.Value;
         var timeout = on ? OnTimeout.Value : OffTimeout.Value;
         _task = TimeManager.RunTask(() =>
         {
+            _timeManager.Sleep(delayBeforeDetect);
+
             var watch = _timeManager.CreateWatch();
             while (true)
             {
@@ -351,6 +356,8 @@ public class BinaryActuator : ActorItem, IBinaryActuator
     public Variable<int> OnTimeout = null!;
     public Variable<int> OffDelay = null!;
     public Variable<int> OnDelay = null!;
+    public Variable<int> DelayBeforeOffDetect = null!;
+    public Variable<int> DelayBeforeOnDetect = null!;
 
     #endregion
 }
