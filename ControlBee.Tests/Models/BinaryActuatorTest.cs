@@ -622,6 +622,82 @@ public class BinaryActuatorTest
         Assert.True(TimeManager.CurrentMilliseconds is > 2000 and < 3000);
     }
 
+    // A cylinder passing its sensor on the way counted as arrived, so the actuator reported
+    // completion while the sensor was already off again.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetOnAndWait_WhenDetectedOnlyDuringDelayBeforeDetect_TimesOutInsteadOfCompleting(
+        bool on
+    )
+    {
+        var config = new ActorFactoryBaseConfig
+        {
+            SystemConfigurations = new SystemConfigurations { FakeMode = false },
+        };
+        Recreate(config);
+
+        SetupDetectedWhen(on, () => TimeManager.CurrentMilliseconds is > 200 and < 300);
+
+        var ui = Mock.Of<IUiActor>();
+        Mock.Get(ui).Setup(m => m.Name).Returns("Ui");
+        ActorRegistry.Add(ui);
+        var actor = ActorFactory.Create<MultipleInputTestActor>("myActor");
+        SetDelayBeforeDetect(actor, on, 500);
+
+        actor.Start();
+        actor.Send(new Message(EmptyActor.Instance, on ? "On" : "Off"));
+        actor.Send(new Message(EmptyActor.Instance, "_terminate"));
+        actor.Join();
+
+        var expectedItemPath = on ? "/Cyl/OnTimeoutError" : "/Cyl/OffTimeoutError";
+        var match = new Func<Message, bool>(message =>
+            message.Name == "_displayDialog"
+            && ((IDialogContext)message.Payload!).ItemPath == expectedItemPath
+        );
+        Mock.Get(ui).Verify(m => m.Send(It.Is<Message>(message => match(message))), Times.Once);
+        Assert.True(TimeManager.CurrentMilliseconds >= 5500);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetOnAndWait_WhenStillDetectedAfterDelayBeforeDetect_Completes(bool on)
+    {
+        var config = new ActorFactoryBaseConfig
+        {
+            SystemConfigurations = new SystemConfigurations { FakeMode = false },
+        };
+        Recreate(config);
+
+        SetupDetectedWhen(on, () => TimeManager.CurrentMilliseconds > 200);
+
+        var actor = ActorFactory.Create<MultipleInputTestActor>("myActor");
+        SetDelayBeforeDetect(actor, on, 500);
+
+        actor.Start();
+        actor.Send(new Message(EmptyActor.Instance, on ? "On" : "Off"));
+        actor.Send(new Message(EmptyActor.Instance, "_terminate"));
+        actor.Join();
+
+        Assert.Equal(on, actor.Cyl.IsOn());
+        Assert.True(TimeManager.CurrentMilliseconds is >= 500 and < 1000);
+    }
+
+    private void SetupDetectedWhen(bool on, Func<bool> isDetected)
+    {
+        var device = SetupMultipleInputDevice();
+        var firstChannel = on ? 0 : 2;
+        Mock.Get(device).Setup(m => m.GetDigitalInputBit(firstChannel)).Returns(isDetected);
+        Mock.Get(device).Setup(m => m.GetDigitalInputBit(firstChannel + 1)).Returns(isDetected);
+    }
+
+    private static void SetDelayBeforeDetect(MultipleInputTestActor actor, bool on, int delay)
+    {
+        var cyl = (BinaryActuator)actor.Cyl;
+        (on ? cyl.DelayBeforeOnDetect : cyl.DelayBeforeOffDetect).Value = delay;
+    }
+
     [Fact]
     public void MultipleFakeDigitalInputsTest()
     {
