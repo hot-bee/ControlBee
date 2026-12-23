@@ -233,6 +233,9 @@ public class BinaryActuator : ActorItem, IBinaryActuator
         _outputOff?.ResetAbort();
     }
 
+    public bool HasOutputDevice =>
+        _outputOn?.GetDevice() != null || _outputOff?.GetDevice() != null;
+
     private void SetOn(bool on)
     {
         if (IsAborted())
