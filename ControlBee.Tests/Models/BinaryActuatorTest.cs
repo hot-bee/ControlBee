@@ -427,6 +427,57 @@ public class BinaryActuatorTest
         Assert.False(actor.CylBwd1.IsOn(CommandActualType.Command));
     }
 
+    [Fact]
+    public void HasOutputDevice_WhenOnlyOnOutputIsBound_ReturnsTrue()
+    {
+        var actor = CreateActorWithOnlyItemBound("CylFwd1");
+
+        Assert.True(actor.Cyl1.HasOutputDevice);
+    }
+
+    [Fact]
+    public void HasOutputDevice_WhenOnlyOffOutputIsBound_ReturnsTrue()
+    {
+        var actor = CreateActorWithOnlyItemBound("CylBwd1");
+
+        Assert.True(actor.Cyl1.HasOutputDevice);
+    }
+
+    [Fact]
+    public void HasOutputDevice_WhenOnlyInputIsBound_ReturnsFalse()
+    {
+        var actor = CreateActorWithOnlyItemBound("CylFwdDet1");
+
+        Assert.False(actor.Cyl1.HasOutputDevice);
+    }
+
+    [Fact]
+    public void HasOutputDevice_WhenNothingIsBound_ReturnsFalse()
+    {
+        var actor = CreateActorWithOnlyItemBound("CylFwdDet1");
+
+        Assert.False(actor.Cyl2.HasOutputDevice);
+    }
+
+    private TestActor CreateActorWithOnlyItemBound(string itemName)
+    {
+        var config = new ActorFactoryBaseConfig
+        {
+            SystemConfigurations = new SystemConfigurations { FakeMode = false },
+        };
+        Recreate(config);
+        SystemPropertiesDataSource.ReadFromString(
+            $"""
+              myActor:
+                {itemName}:
+                  DeviceName: MyDevice
+                  Channel: 0
+            """
+        );
+        DeviceManager.Add("MyDevice", Mock.Of<IDigitalIoDevice>());
+        return ActorFactory.Create<TestActor>("myActor");
+    }
+
     private class TestActor : Actor
     {
         public readonly IBinaryActuator Cyl1;

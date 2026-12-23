@@ -17,4 +17,5 @@ public interface IBinaryActuator : IActorItem, IUsesPlaceholder
     void Wait();
     void AbortDevice();
     void ResetAbort();
+    bool HasOutputDevice { get; }
 }
