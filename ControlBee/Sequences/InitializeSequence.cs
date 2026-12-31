@@ -77,6 +77,7 @@ public class InitializeSequence(
 
         axis.SetSpeed(axis.GetJogSpeed(JogSpeedLevel.Fast));
         homePosition.Value.MoveAndWait();
+        axis.ValidateNotAlarmed();
     }
 
     public void RunZPhase()

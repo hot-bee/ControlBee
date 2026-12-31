@@ -98,6 +98,58 @@ public class InitializeSequenceTest : ActorFactoryBase
         Assert.True(ScenarioFlowTester.Complete);
     }
 
+    [Fact]
+    public void AlarmWhileMovingToInitPosTest()
+    {
+        Recreate(
+            new ActorFactoryBaseConfig
+            {
+                SystemConfigurations = new SystemConfigurations { FakeMode = false },
+            }
+        );
+        SystemPropertiesDataSource.ReadFromString(
+            """
+              testActor:
+                Z:
+                  DeviceName: MyDevice
+                  Channel: 2
+                  InitSensorType: None
+            """
+        );
+        var enabled = false;
+        var alarmed = false;
+        var device = Mock.Of<IMotionDevice>();
+        Mock.Get(device)
+            .Setup(m => m.Enable(2, It.IsAny<bool>()))
+            .Callback((int _, bool value) => enabled = value);
+        Mock.Get(device).Setup(m => m.IsEnabled(2)).Returns(() => enabled);
+        Mock.Get(device).Setup(m => m.IsAlarmed(2)).Returns(() => alarmed);
+        Mock.Get(device)
+            .Setup(m =>
+                m.JerkRatioSCurveMove(
+                    2,
+                    10.0,
+                    It.IsAny<double>(),
+                    It.IsAny<double>(),
+                    It.IsAny<double>(),
+                    It.IsAny<double>(),
+                    It.IsAny<double>()
+                )
+            )
+            .Callback(() => alarmed = true);
+        DeviceManager.Add("MyDevice", device);
+
+        var testActor = ActorFactory.Create<TestActor>("testActor");
+        testActor.Start();
+        testActor.Send(new Message(EmptyActor.Instance, "_initialize"));
+        testActor.Send(new Message(EmptyActor.Instance, "_terminate"));
+        testActor.Join();
+
+        Assert.True(alarmed);
+        Assert.False(testActor.Z.IsInitialized());
+        Assert.False(testActor.X.IsInitialized());
+    }
+
     private class TestActor : Actor
     {
         public readonly IAxis X;
